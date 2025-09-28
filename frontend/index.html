@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Restaurante – Órdenes</title><link rel="stylesheet" href="styles.css"/></head>
+<body><header><h1>Restaurante – Órdenes</h1><nav><button id="btnShowAuth" class="tab active">Clientes</button><button id="btnShowOrders" class="tab">Mis Órdenes</button></nav>
+<div id="userBar" class="user-bar" style="margin-left:auto; display:none; align-items:center; gap:8px;"><span id="userLabel" class="muted">No autenticado</span><button id="btnLogout" class="outline small" title="Cerrar sesión">Cerrar sesión</button></div></header>
+<main><section id="authSection" class="panel" style="display:block;"><div class="card"><h2>Registrar cliente</h2><form id="registerForm">
+<label>Nombre <input type="text" id="regNombre" required/></label><label>Email <input type="email" id="regEmail" required/></label><label>Teléfono <input type="text" id="regTelefono" required/></label><button class="primary" type="submit">Registrarme</button></form></div>
+<div class="card"><h2>Iniciar sesión</h2><form id="loginForm"><label>Email <input type="email" id="logEmail" required/></label><label>Teléfono <input type="text" id="logTelefono" required/></label><button class="primary" type="submit">Entrar</button></form></div>
+<div id="authStatus" class="status"></div></section>
+<section id="ordersSection" class="panel" style="display:none;"><div class="card"><h2>Nueva orden</h2><form id="orderForm">
+<label>Platillo <input type="text" id="platillo" placeholder="Ej. Pepián" required/></label><label>Notas <textarea id="notes" placeholder="Sin cebolla, por favor"></textarea></label><button class="primary" type="submit">Crear orden</button></form></div>
+<div class="card"><h2>Mis órdenes</h2><ul id="ordersList"></ul></div><div id="ordersStatus" class="status"></div></section></main>
+<footer><small>© 2025 Restaurante Órdenes</small></footer><script src="script.js"></script></body></html>

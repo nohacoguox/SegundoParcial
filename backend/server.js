@@ -1,0 +1,23 @@
+import express from 'express'; import dotenv from 'dotenv'; import helmet from 'helmet'; import cors from 'cors'; import path from 'path'; import { fileURLToPath } from 'url'; import { query } from './db.js'; import { signToken, authMiddleware } from './auth.js';
+dotenv.config(); const app = express(); const PORT = process.env.PORT || 10000;
+app.use(helmet()); app.use(express.json()); app.use(cors());
+function nextEstado(e){ if(e==='pending')return 'preparing'; if(e==='preparing')return 'delivered'; return 'delivered'; }
+app.post('/clientes/registrar', async (req,res)=>{ try{ const {nombre,email,telefono}=req.body; if(!nombre||!email||!telefono) return res.status(400).json({error:'nombre, email y telefono son requeridos'});
+ const exist = await query('SELECT id FROM clientes WHERE email=$1',[email]); if(exist.rowCount>0) return res.status(409).json({error:'El email ya está registrado'});
+ const ins = await query('INSERT INTO clientes(nombre,email,telefono) VALUES($1,$2,$3) RETURNING id,nombre,email,telefono',[nombre,email,telefono]);
+ const c=ins.rows[0]; const token = signToken({id:c.id,email:c.email,nombre:c.nombre}); res.json({token, cliente:c}); } catch(err){ res.status(500).json({error:'Error al registrar', detail:String(err)}); } });
+app.post('/clientes/login', async (req,res)=>{ try{ const {email,telefono}=req.body; if(!email||!telefono) return res.status(400).json({error:'email y telefono son requeridos'});
+ const r = await query('SELECT id,nombre,email,telefono FROM clientes WHERE email=$1',[email]); if(r.rowCount===0) return res.status(401).json({error:'Credenciales inválidas'});
+ const c=r.rows[0]; if(c.telefono!==telefono) return res.status(401).json({error:'Credenciales inválidas'});
+ const token = signToken({id:c.id,email:c.email,nombre:c.nombre}); res.json({token, cliente:{id:c.id,nombre:c.nombre,email:c.email,telefono:c.telefono}}); } catch(err){ res.status(500).json({error:'Error en login', detail:String(err)}); } });
+app.post('/ordenes', authMiddleware, async (req,res)=>{ try{ const {platillo_nombre,notes}=req.body; if(!platillo_nombre) return res.status(400).json({error:'platillo_nombre es requerido'});
+ const ins = await query('INSERT INTO ordenes(cliente_id,platillo_nombre,notes) VALUES($1,$2,$3) RETURNING id,cliente_id,platillo_nombre,notes,estado,creado',[req.user.id, platillo_nombre, notes||null]);
+ await query('INSERT INTO cliente_ordenes(cliente_id,orden_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[req.user.id, ins.rows[0].id]);
+ res.json(ins.rows[0]); } catch(err){ res.status(500).json({error:'Error al crear orden', detail:String(err)}); } });
+app.get('/ordenes/:clienteId', authMiddleware, async (req,res)=>{ try{ const {clienteId}=req.params; if(String(req.user.id)!==String(clienteId)) return res.status(403).json({error:'Prohibido'});
+ const r = await query('SELECT o.* FROM ordenes o WHERE o.cliente_id=$1 ORDER BY o.creado DESC',[clienteId]); res.json(r.rows); } catch(err){ res.status(500).json({error:'Error al listar', detail:String(err)}); } });
+app.put('/ordenes/:id/estado', authMiddleware, async (req,res)=>{ try{ const {id}=req.params; const cur = await query('SELECT id,cliente_id,estado FROM ordenes WHERE id=$1',[id]); if(cur.rowCount===0) return res.status(404).json({error:'Orden no encontrada'}); if(cur.rows[0].cliente_id!==req.user.id) return res.status(403).json({error:'Prohibido'});
+ const nuevo = nextEstado(cur.rows[0].estado); const upd = await query('UPDATE ordenes SET estado=$1 WHERE id=$2 RETURNING id,cliente_id,platillo_nombre,notes,estado,creado',[nuevo,id]); res.json(upd.rows[0]); } catch(err){ res.status(500).json({error:'Error al actualizar estado', detail:String(err)}); } });
+const __filename = fileURLToPath(import.meta.url); const __dirname = path.dirname(__filename); const frontendPath = path.join(__dirname,'../frontend'); app.use(express.static(frontendPath));
+app.get('/health',(_req,res)=>res.json({ok:true})); app.get('*',(_req,res)=>res.sendFile(path.join(frontendPath,'index.html')));
+app.listen(PORT, ()=>console.log(`API on :${PORT}`));
